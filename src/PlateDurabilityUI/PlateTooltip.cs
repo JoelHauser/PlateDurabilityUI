@@ -6,6 +6,7 @@ using EFT.InventoryLogic;
 using EFT.UI;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
 namespace PlateDurabilityUI
@@ -21,10 +22,9 @@ namespace PlateDurabilityUI
     /// percentage, broken and repair wear called out, and a "plates fitted" summary. Hovering
     /// the gauge itself opens the same window.
     ///
-    /// The tooltip data type and its row type are obfuscated, so they are reached by shape: the
-    /// one-parameter MultiLineTooltip.Show whose argument has a Lines array field, that array's
-    /// element type with a (string, string) constructor, and the argument type's
-    /// (CompoundItem, bool) constructor, which is the one vanilla builds the armor rows with.
+    /// SPT 5 (EFT 1.3.5) names these types, so they are used directly: MultiLineTooltip.Show takes a
+    /// MultiLineInfo whose Lines are SingleLineInfo rows, and MultiLineInfo(CompoundItem, bool) is
+    /// the constructor vanilla builds the armor rows with.
     /// </summary>
     internal static class PlateTooltip
     {
@@ -33,13 +33,7 @@ namespace PlateDurabilityUI
         private const string BrokenColour = "#E5553D";
         private const string WearColour = "#A0705F";
 
-        private static MethodInfo _show;
-        private static FieldInfo _lines;
-        private static Type _lineType;
-        private static FieldInfo _lineLabel;
-        private static ConstructorInfo _lineCtor;
-        private static ConstructorInfo _armorInfoCtor;
-        private static Func<int, string> _classIcon;
+        private static bool _applied;
         private static bool _loggedFailure;
 
         private static readonly ArmorReading Reading = new ArmorReading();
@@ -50,37 +44,16 @@ namespace PlateDurabilityUI
 
         internal static void Apply(Harmony harmony)
         {
-            _show = typeof(MultiLineTooltip)
-                    .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
-                    .FirstOrDefault(m => m.Name == "Show"
-                                         && m.GetParameters().Length == 1
-                                         && m.GetParameters()[0].ParameterType.GetField("Lines") != null)
-                    ?? throw new MissingMethodException("MultiLineTooltip", "Show(info with Lines)");
-
-            Type infoType = _show.GetParameters()[0].ParameterType;
-            _lines = infoType.GetField("Lines");
-            _lineType = _lines.FieldType.GetElementType()
-                        ?? throw new MissingMemberException(infoType.Name, "Lines element type");
-            _lineCtor = _lineType.GetConstructor(new[] { typeof(string), typeof(string) })
-                        ?? throw new MissingMethodException(_lineType.Name, ".ctor(string, string)");
-            _lineLabel = _lineType.GetField("Label")
-                         ?? throw new MissingFieldException(_lineType.Name, "Label");
-
-            // The same window shows trader prices, ammo penetration, unsellable parts and more,
-            // so this constructor is also how a Show is recognised as the armor one (by its header).
-            _armorInfoCtor = infoType.GetConstructor(new[] { typeof(CompoundItem), typeof(bool) })
-                             ?? throw new MissingMethodException(infoType.Name, ".ctor(CompoundItem, bool)");
-
-            _classIcon = FindClassIconFormatter();
-
-            harmony.Patch(_show, prefix: new HarmonyMethod(typeof(PlateTooltip), nameof(ShowPrefix)));
-            harmony.Patch(AccessTools.Method(typeof(GridItemView), nameof(GridItemView.OnPointerEnter)),
-                          prefix: new HarmonyMethod(typeof(PlateTooltip), nameof(EnterPrefix)));
-            harmony.Patch(AccessTools.Method(typeof(GridItemView), nameof(GridItemView.OnPointerExit)),
-                          postfix: new HarmonyMethod(typeof(PlateTooltip), nameof(ExitPostfix)));
+            // DeclaredMethod: Tooltip (the base class) has its own Show, and AccessTools.Method searches
+            // both, which is an ambiguous match on 1.3.5.
+            new ShowPatch(AccessTools.DeclaredMethod(typeof(MultiLineTooltip), nameof(MultiLineTooltip.Show))
+                          ?? throw new MissingMethodException("MultiLineTooltip", "Show")).Enable();
+            new EnterPatch(AccessTools.Method(typeof(GridItemView), nameof(GridItemView.OnPointerEnter))).Enable();
+            new ExitPatch(AccessTools.Method(typeof(GridItemView), nameof(GridItemView.OnPointerExit))).Enable();
+            _applied = true;
         }
 
-        internal static bool CanOpenFromGauge => _armorInfoCtor != null;
+        internal static bool CanOpenFromGauge => _applied;
 
         // ---- hover tracking --------------------------------------------------------------
 
@@ -117,7 +90,7 @@ namespace PlateDurabilityUI
         internal static void OpenFor(GridItemView view, Item item)
         {
             ItemUiContext context = ItemUiContext.Instance;
-            if (_armorInfoCtor == null || context == null || context.MultiLineTooltip == null || !(item is CompoundItem compound))
+            if (!_applied || context == null || context.MultiLineTooltip == null || !(item?.TryCast<CompoundItem>() is CompoundItem compound))
             {
                 return;
             }
@@ -125,12 +98,12 @@ namespace PlateDurabilityUI
             {
                 _subject = item;
                 _subjectView = view;
-                object info = _armorInfoCtor.Invoke(new object[] { compound, false });
+                var info = new MultiLineInfo(compound, false);
                 if (context.Tooltip != null)
                 {
                     context.Tooltip.Close();
                 }
-                _show.Invoke(context.MultiLineTooltip, new[] { info });
+                context.MultiLineTooltip.Show(info);
             }
             catch (Exception e)
             {
@@ -149,7 +122,7 @@ namespace PlateDurabilityUI
 
         // ---- rewriting the rows ----------------------------------------------------------
 
-        private static void ShowPrefix(object __0)
+        private static void ShowPrefix(MultiLineInfo __0)
         {
             try
             {
@@ -159,11 +132,12 @@ namespace PlateDurabilityUI
                     return;
                 }
                 Item subject = Hovered();
-                if (!(subject is CompoundItem compound) || !(_lines.GetValue(__0) is Array vanilla) || vanilla.Length == 0)
+                Il2CppReferenceArray<SingleLineInfo> vanilla = __0.Lines;
+                if (!(subject?.TryCast<CompoundItem>() is CompoundItem compound) || vanilla == null || vanilla.Length == 0)
                 {
                     return;
                 }
-                object header = vanilla.GetValue(0);
+                SingleLineInfo header = vanilla[0];
                 if (!IsArmorTooltip(header, compound))
                 {
                     // Another tooltip in the same window (a trader price, unsellable parts, the
@@ -175,7 +149,7 @@ namespace PlateDurabilityUI
                     // Not armor we draw a gauge for (a soft vest, a helmet): vanilla rows stay.
                     return;
                 }
-                _lines.SetValue(__0, Build(header));
+                __0.Lines = Build(header);
             }
             catch (Exception e)
             {
@@ -187,24 +161,23 @@ namespace PlateDurabilityUI
         /// Whether <paramref name="header"/> is the first row of the game's armor plate tooltip:
         /// the same label the game's own (CompoundItem, false) constructor starts it with.
         /// </summary>
-        private static bool IsArmorTooltip(object header, CompoundItem item)
+        private static bool IsArmorTooltip(SingleLineInfo header, CompoundItem item)
         {
             if (header == null)
             {
                 return false;
             }
-            object reference = _armorInfoCtor.Invoke(new object[] { item, false });
-            if (!(_lines.GetValue(reference) is Array lines) || lines.Length == 0 || lines.GetValue(0) == null)
+            Il2CppReferenceArray<SingleLineInfo> lines = new MultiLineInfo(item, false).Lines;
+            if (lines == null || lines.Length == 0 || lines[0] == null)
             {
                 return false;
             }
-            return string.Equals(_lineLabel.GetValue(header) as string, _lineLabel.GetValue(lines.GetValue(0)) as string,
-                                 StringComparison.Ordinal);
+            return string.Equals(header.Label, lines[0].Label, StringComparison.Ordinal);
         }
 
-        private static Array Build(object vanillaHeader)
+        private static Il2CppReferenceArray<SingleLineInfo> Build(SingleLineInfo vanillaHeader)
         {
-            List<object> rows = new List<object> { vanillaHeader, null };
+            List<SingleLineInfo> rows = new List<SingleLineInfo> { vanillaHeader, null };
 
             int fitted = 0;
             foreach (PlateReading plate in Reading.Plates)
@@ -230,15 +203,15 @@ namespace PlateDurabilityUI
             string count = fitted + "/" + slots;
             rows.Add(Line(Text.PlatesFitted, fitted < slots ? Colour(count, BrokenColour) : count));
 
-            Array array = Array.CreateInstance(_lineType, rows.Count);
+            var array = new Il2CppReferenceArray<SingleLineInfo>(rows.Count);
             for (int i = 0; i < rows.Count; i++)
             {
-                array.SetValue(rows[i], i);
+                array[i] = rows[i];
             }
             return array;
         }
 
-        private static object Row(PlateReading plate)
+        private static SingleLineInfo Row(PlateReading plate)
         {
             string name = SlotName(plate.Slot);
             if (plate.State == PlateState.Empty || plate.Armor == null)
@@ -246,12 +219,12 @@ namespace PlateDurabilityUI
                 return Line(name, Colour(Text.Empty, EmptyColour));
             }
 
-            string icon = _classIcon != null ? _classIcon(plate.Armor.ArmorClass) : null;
+            string icon = ArmorPlatesFormatter.FormatArmorClassIcon(plate.Armor.ArmorClass);
             string label = string.IsNullOrEmpty(icon) ? name : icon + " " + name;
 
             RepairableComponent repairable = plate.Armor.Repairable;
             float full = PlateDurabilityPlugin.Scale.Value == DurabilityScale.OriginalMaximum
-                ? Mathf.Max(repairable.TemplateDurability, repairable.MaxDurability)
+                ? UMath.Max(repairable.TemplateDurability, repairable.MaxDurability)
                 : repairable.MaxDurability;
             string numbers = Number(repairable.Durability) + Colour("/" + Number(full), Grey);
 
@@ -261,7 +234,7 @@ namespace PlateDurabilityUI
             }
 
             string hex = "#" + ColorUtility.ToHtmlStringRGB(Sprites.Ramp(plate.Fraction));
-            string value = Colour(numbers, hex) + "  " + Colour(Mathf.RoundToInt(plate.Fraction * 100f) + "%", hex);
+            string value = Colour(numbers, hex) + "  " + Colour(UMath.RoundToInt(plate.Fraction * 100f) + "%", hex);
             if (plate.Wear > 0.005f && PlateDurabilityPlugin.ShowWear.Value)
             {
                 value += "  " + Colour(Text.Max + " " + Number(repairable.MaxDurability), WearColour);
@@ -269,9 +242,10 @@ namespace PlateDurabilityUI
             return Line(label, value);
         }
 
-        private static object Line(string label, string value)
+        private static SingleLineInfo Line(string label, string value)
         {
-            return _lineCtor.Invoke(new object[] { label, value });
+            // Third argument: the label is already localised text, not a locale key.
+            return new SingleLineInfo(label, value, false);
         }
 
         private static string SlotName(Slot slot)
@@ -290,40 +264,12 @@ namespace PlateDurabilityUI
             return "<color=" + hex + ">" + text + "</color>";
         }
 
-        /// <summary>
-        /// The game's own armor class icon tag, the one its plate tooltips start every row with.
-        /// A public static FormatArmorClassIcon(int) on an obfuscated class: found by name.
-        /// </summary>
-        private static Func<int, string> FindClassIconFormatter()
-        {
-            Type[] types;
-            try
-            {
-                types = typeof(Slot).Assembly.GetTypes();
-            }
-            catch (ReflectionTypeLoadException e)
-            {
-                types = e.Types.Where(t => t != null).ToArray();
-            }
-            foreach (Type type in types)
-            {
-                MethodInfo method = type.GetMethod("FormatArmorClassIcon", BindingFlags.Public | BindingFlags.Static,
-                                                   null, new[] { typeof(int) }, null);
-                if (method != null && method.ReturnType == typeof(string))
-                {
-                    return (Func<int, string>)Delegate.CreateDelegate(typeof(Func<int, string>), method);
-                }
-            }
-            PlateDurabilityPlugin.Log.LogWarning("FormatArmorClassIcon not found: plate rows will have no class icon.");
-            return null;
-        }
-
         private static void LogOnce(Exception e)
         {
             if (!_loggedFailure)
             {
                 _loggedFailure = true;
-                PlateDurabilityPlugin.Log.LogError("Plate tooltip failed (logged once), vanilla rows kept: " + e);
+                PlateDurabilityPlugin.Logger.LogError("Plate tooltip failed (logged once), vanilla rows kept: " + e);
             }
         }
 
@@ -334,6 +280,39 @@ namespace PlateDurabilityUI
             internal const string Broken = "Broken";
             internal const string Max = "max";
             internal const string PlatesFitted = "Plates fitted";
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class ShowPatch : PlateDurabilityTargetPatch
+        {
+            internal ShowPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            private static void Prefix(MultiLineInfo __0) => ShowPrefix(__0);
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class EnterPatch : PlateDurabilityTargetPatch
+        {
+            internal EnterPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            private static void Prefix(GridItemView __instance) => EnterPrefix(__instance);
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class ExitPatch : PlateDurabilityTargetPatch
+        {
+            internal ExitPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            private static void Postfix(GridItemView __instance) => ExitPostfix(__instance);
         }
     }
 }

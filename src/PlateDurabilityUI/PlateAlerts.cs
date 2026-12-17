@@ -30,7 +30,6 @@ namespace PlateDurabilityUI
         private static Player _player;
         private static float _nextPoll;
         private static bool _failed;
-        private static MethodInfo _display;
 
         internal static void Tick()
         {
@@ -53,7 +52,7 @@ namespace PlateDurabilityUI
             {
                 // The gauge must not go down with it.
                 _failed = true;
-                PlateDurabilityPlugin.Log.LogWarning("Plate break messages are off until the game restarts: " + e);
+                PlateDurabilityPlugin.Logger.LogWarning("Plate break messages are off until the game restarts: " + e);
             }
         }
 
@@ -94,17 +93,8 @@ namespace PlateDurabilityUI
 
         private static void Show(string message)
         {
-            // NotificationManager has an SPT-remapped name, so it is looked up by name and not
-            // compiled against: the source keeps building against the unpatched assembly too.
-            if (_display == null)
-            {
-                Type manager = AccessTools.TypeByName("EFT.Communications.NotificationManager")
-                               ?? throw new MissingMemberException("EFT.Communications.NotificationManager");
-                _display = AccessTools.Method(manager, "DisplayMessageNotification",
-                                              new[] { typeof(string), typeof(ENotificationDurationType), typeof(ENotificationIconType), typeof(Color?) })
-                           ?? throw new MissingMethodException("NotificationManager", "DisplayMessageNotification");
-            }
-            _display.Invoke(null, new object[] { message, ENotificationDurationType.Default, ENotificationIconType.Alert, null });
+            EFT.Communications.NotificationManager.DisplayMessageNotification(
+                message, ENotificationDurationType.Default, ENotificationIconType.Alert);
         }
     }
 }

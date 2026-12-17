@@ -16,20 +16,16 @@ namespace PlateDurabilityUI
     /// </summary>
     internal static class Patches
     {
-        private static Func<ItemView, bool> _examined;
         private static bool _loggedFailure;
 
         internal static void Apply(Harmony harmony)
         {
             // Examined is protected. Unexamined items show "?" for their numbers in vanilla, so
             // the gauge stays off them too, or it would give away what the item is.
-            MethodInfo examinedGetter = AccessTools.PropertyGetter(typeof(ItemView), "Examined")
-                                        ?? throw new MissingMemberException("ItemView", "Examined");
-            _examined = AccessTools.MethodDelegate<Func<ItemView, bool>>(examinedGetter);
 
             MethodInfo updateInfo = AccessTools.Method(typeof(GridItemView), nameof(GridItemView.UpdateInfo))
                                     ?? throw new MissingMethodException("GridItemView", "UpdateInfo");
-            harmony.Patch(updateInfo, postfix: new HarmonyMethod(typeof(Patches), nameof(UpdateInfoPostfix)));
+            new UpdateInfoPatch(updateInfo).Enable();
 
             // The tooltip is extra: if the game has changed under it, the gauge still works.
             try
@@ -38,16 +34,17 @@ namespace PlateDurabilityUI
             }
             catch (Exception e)
             {
-                PlateDurabilityPlugin.Log.LogWarning("Detailed plate tooltip unavailable, vanilla tooltip kept: " + e.Message);
+                PlateDurabilityPlugin.Logger.LogWarning("Detailed plate tooltip unavailable, vanilla tooltip kept: " + e.Message);
             }
         }
 
-        private static void UpdateInfoPostfix(GridItemView __instance, RectTransform ____infoPanel, ItemViewBottomPanel ___BottomPanel)
+        private static void UpdateInfoPostfix(GridItemView __instance)
         {
             try
             {
-                bool examined = __instance.Item != null && _examined(__instance);
-                PlateGauge.Refresh(__instance, ____infoPanel, ___BottomPanel, examined);
+                // IL2CPP: Harmony's ___field injection needs real fields; the interop has properties.
+                bool examined = __instance.Item != null && __instance.Examined;
+                PlateGauge.Refresh(__instance, __instance._infoPanel, __instance.BottomPanel, examined);
             }
             catch (Exception e)
             {
@@ -55,9 +52,20 @@ namespace PlateDurabilityUI
                 if (!_loggedFailure)
                 {
                     _loggedFailure = true;
-                    PlateDurabilityPlugin.Log.LogError("Plate gauge failed (logged once): " + e);
+                    PlateDurabilityPlugin.Logger.LogError("Plate gauge failed (logged once): " + e);
                 }
             }
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class UpdateInfoPatch : PlateDurabilityTargetPatch
+        {
+            internal UpdateInfoPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            private static void Postfix(GridItemView __instance) => UpdateInfoPostfix(__instance);
         }
     }
 }

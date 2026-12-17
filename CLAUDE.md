@@ -9,6 +9,20 @@ Joel's brief (2026-10-27): it must look like it shipped with EFT, polished, and 
 added by any other mod. Helmets are out for v1. Design mockup (bars style chosen, continuous
 colour ramp, icon only): https://claude.ai/artifact/XZUGkBPaihU8Y9xcCn8RfJ
 
+## SPT 5.0 port (branch spt-5.0, worktree H:\SPTMods\_spt5\PlateDurabilityUI)
+
+State 2026-12-16: 2.0.0, installed in H:\SPT5.X, loads without errors on BepInEx be.86 / Il2CppInterop 1.6.25 / SPTushonka 40f94a9 (EFT
+1.3.5, IL2CPP). Committed locally, not pushed; no 5.0 release yet (Joel isn't ready). The zip in dist/ or releases/ predates this: rebuild it
+before any release. Fixes asked for on 5.0 stay on this branch: don't edit the 4.1 source for them without asking Joel.
+
+- **Every patch goes through SPT's `ModulePatch`** (`PlateDurabilityPatch.cs`): SPT will disable 5.0 client mods that patch with `[HarmonyPatch]`, `PatchAll` or
+  `harmony.Patch` (analyzer SPT0014; not enforced as of 2026-12-16). One small class per target, next to the method it forwards to.
+  All share the mod's Harmony id, so `UnpatchSelf` on it still takes them off. Where notes below say "Harmony hooks", on 5.0 read this.
+- Build: `dotnet build <client csproj> -c Release -p:SPTPath=H:/SPT5.X -p:DeployToSPT=false`. Then SPT's analyzer
+  (`SPTushonka.Analyzers.IL2CPP`) and SPTStudy's `tools/jitcheck`. IL2CPP traps and the ModulePatch recipe: H:\SPTMods\SPTStudy (trap 43, docs/12).
+- `MultiLineTooltip.Show` is looked up with `DeclaredMethod`: the base class has its own `Show` on 1.3.5.
+
+
 ## State as it stands
 
 **0.0.2 released 2026-10-27 as a GitHub pre-release** (built on the home machine against

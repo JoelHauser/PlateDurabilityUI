@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Il2Cpp;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,19 +10,19 @@ namespace PlateDurabilityUI
     /// </summary>
     internal static class Sprites
     {
-        internal static readonly Color32 PanelFill = new Color32(6, 7, 7, 225);
-        internal static readonly Color32 PanelEdge = new Color32(48, 53, 49, 255);
-        internal static readonly Color32 TrackFill = new Color32(20, 23, 21, 255);
-        internal static readonly Color32 TrackEdge = new Color32(62, 68, 62, 255);
-        internal static readonly Color32 Wear = new Color32(92, 38, 30, 255);
-        internal static readonly Color32 EmptyEdge = new Color32(196, 192, 174, 255);
-        internal static readonly Color32 Broken = new Color32(229, 85, 61, 255);
-        internal static readonly Color32 Letter = new Color32(201, 197, 180, 255);
+        internal static readonly Color32 PanelFill = new Color32 { r = 6, g = 7, b = 7, a = 225 };
+        internal static readonly Color32 PanelEdge = new Color32 { r = 48, g = 53, b = 49, a = 255 };
+        internal static readonly Color32 TrackFill = new Color32 { r = 20, g = 23, b = 21, a = 255 };
+        internal static readonly Color32 TrackEdge = new Color32 { r = 62, g = 68, b = 62, a = 255 };
+        internal static readonly Color32 Wear = new Color32 { r = 92, g = 38, b = 30, a = 255 };
+        internal static readonly Color32 EmptyEdge = new Color32 { r = 196, g = 192, b = 174, a = 255 };
+        internal static readonly Color32 Broken = new Color32 { r = 229, g = 85, b = 61, a = 255 };
+        internal static readonly Color32 Letter = new Color32 { r = 201, g = 197, b = 180, a = 255 };
 
         // The Classic ramp, which the tooltip numbers use in every style.
-        internal static readonly Color32 Red = new Color32(229, 85, 61, 255);
-        internal static readonly Color32 Amber = new Color32(227, 178, 60, 255);
-        internal static readonly Color32 Green = new Color32(127, 178, 74, 255);
+        internal static readonly Color32 Red = new Color32 { r = 229, g = 85, b = 61, a = 255 };
+        internal static readonly Color32 Amber = new Color32 { r = 227, g = 178, b = 60, a = 255 };
+        internal static readonly Color32 Green = new Color32 { r = 127, g = 178, b = 74, a = 255 };
 
         private static Sprite _white;
         private static Sprite _panel;
@@ -29,7 +30,7 @@ namespace PlateDurabilityUI
         private static readonly Dictionary<(bool, uint, int, int), Sprite> Patterned = new Dictionary<(bool, uint, int, int), Sprite>();
 
         /// <summary>Plain white, for filled images tinted in code.</summary>
-        internal static Sprite White => _white ? _white : _white = Framed(Color.white, Color.white);
+        internal static Sprite White => _white ? _white : _white = Framed(UMath.ToColor32(UMath.ColorWhite), UMath.ToColor32(UMath.ColorWhite));
 
         /// <summary>The gauge's backing: dark, a one-pixel lighter edge. Nine-sliced.</summary>
         internal static Sprite Panel => _panel ? _panel : _panel = Framed(PanelFill, PanelEdge);
@@ -43,8 +44,8 @@ namespace PlateDurabilityUI
         /// </summary>
         internal static Sprite Pattern(bool broken, Color32 dash, int width, int height)
         {
-            width = Mathf.Max(width, 2);
-            height = Mathf.Max(height, 2);
+            width = UMath.Max(width, 2);
+            height = UMath.Max(height, 2);
             uint rgba = ((uint)dash.r << 24) | ((uint)dash.g << 16) | ((uint)dash.b << 8) | dash.a;
             (bool, uint, int, int) key = (broken, broken ? 0u : rgba, width, height);
             if (Patterned.TryGetValue(key, out Sprite cached) && cached)
@@ -53,8 +54,8 @@ namespace PlateDurabilityUI
             }
 
             Texture2D texture = NewTexture(width, height);
-            Color32 clear = new Color32(0, 0, 0, 0);
-            Color32 stripe = new Color32(Broken.r, Broken.g, Broken.b, 150);
+            Color32 clear = new Color32 { r = 0, g = 0, b = 0, a = 0 };
+            Color32 stripe = new Color32 { r = Broken.r, g = Broken.g, b = Broken.b, a = 150 };
             Color32[] pixels = new Color32[width * height];
             for (int y = 0; y < height; y++)
             {
@@ -76,7 +77,7 @@ namespace PlateDurabilityUI
             }
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
-            Sprite sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f);
+            Sprite sprite = (Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2 { x = 0.5f, y = 0.5f }, 100f)).KeepLoaded();
             sprite.name = broken ? "PlateGauge.Broken" : "PlateGauge.Empty";
             Patterned[key] = sprite;
             return sprite;
@@ -87,7 +88,7 @@ namespace PlateDurabilityUI
         {
             const int size = 5;
             Texture2D texture = NewTexture(size, size);
-            Color32 corner = new Color32(fill.r, fill.g, fill.b, (byte)(fill.a / 2));
+            Color32 corner = new Color32 { r = fill.r, g = fill.g, b = fill.b, a = (byte)(fill.a / 2) };
             Color32[] pixels = new Color32[size * size];
             for (int y = 0; y < size; y++)
             {
@@ -99,8 +100,8 @@ namespace PlateDurabilityUI
             }
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
-            Sprite sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
-                                          SpriteMeshType.FullRect, new Vector4(2, 2, 2, 2));
+            Sprite sprite = (Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2 { x = 0.5f, y = 0.5f }, 100f, 0,
+                                          SpriteMeshType.FullRect, new Vector4 { x = 2, y = 2, z = 2, w = 2 })).KeepLoaded();
             sprite.name = "PlateGauge.Rounded";
             return sprite;
         }
@@ -116,27 +117,27 @@ namespace PlateDurabilityUI
             }
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
-            Sprite sprite = Sprite.Create(texture, new Rect(0, 0, 3, 3), new Vector2(0.5f, 0.5f), 100f, 0,
-                                          SpriteMeshType.FullRect, new Vector4(1, 1, 1, 1));
+            Sprite sprite = (Sprite.Create(texture, new Rect(0, 0, 3, 3), new Vector2 { x = 0.5f, y = 0.5f }, 100f, 0,
+                                          SpriteMeshType.FullRect, new Vector4 { x = 1, y = 1, z = 1, w = 1 })).KeepLoaded();
             sprite.name = "PlateGauge.Framed";
             return sprite;
         }
 
         private static Texture2D NewTexture(int width, int height)
         {
-            Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            Texture2D texture = (new Texture2D(width, height, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp,
                 hideFlags = HideFlags.HideAndDontSave
-            };
+            }).KeepLoaded();
             return texture;
         }
 
         /// <summary>The Classic ramp. The tooltip's numbers use it whatever the gauge style.</summary>
         internal static Color Ramp(float fraction)
         {
-            return Blend(fraction, Red, Amber, Green);
+            return Blend(fraction, UMath.ToColor(Red), UMath.ToColor(Amber), UMath.ToColor(Green));
         }
 
         /// <summary>
@@ -145,10 +146,10 @@ namespace PlateDurabilityUI
         /// </summary>
         internal static Color Blend(float fraction, Color red, Color amber, Color green)
         {
-            fraction = Mathf.Clamp01(fraction);
+            fraction = UMath.Clamp01(fraction);
             return fraction <= 0.5f
-                ? Color.Lerp(red, amber, fraction / 0.5f)
-                : Color.Lerp(amber, green, (fraction - 0.5f) / 0.5f);
+                ? UMath.Lerp(red, amber, fraction / 0.5f)
+                : UMath.Lerp(amber, green, (fraction - 0.5f) / 0.5f);
         }
     }
 }

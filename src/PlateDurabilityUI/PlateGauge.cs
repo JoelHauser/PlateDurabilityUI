@@ -27,6 +27,8 @@ namespace PlateDurabilityUI
     /// </summary>
     internal sealed class PlateGauge : MonoBehaviour
     {
+        public PlateGauge(System.IntPtr pointer) : base(pointer) { }
+
         private const string ObjectName = "PlateDurabilityGauge";
 
         // What Armor Class Icon (slpf) names the badges it adds straight to a view that has no
@@ -54,9 +56,8 @@ namespace PlateDurabilityUI
 
         // The item name (top right) and a player's tag on the item (top left) are on the view
         // itself, outside the info panel, so the top corners look them up directly.
-        private static readonly AccessTools.FieldRef<GridItemView, TextMeshProUGUI> CaptionRef = TextField("Caption");
-        private static readonly AccessTools.FieldRef<GridItemView, TextMeshProUGUI> TagNameRef = TextField("TagName");
-        private static readonly Vector3[] Corners = new Vector3[4];
+        // IL2CPP array: GetWorldCorners fills it in place; a C# array would be copied and stay zero.
+        private static readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3> Corners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
 
         private GridItemView _view;
         private ItemViewBottomPanel _bottom;
@@ -175,15 +176,15 @@ namespace PlateDurabilityUI
 
         private static PlateGauge Create(Transform parent)
         {
-            GameObject go = new GameObject(ObjectName, typeof(RectTransform));
+            GameObject go = UiObjects.NewRect(ObjectName);
             go.layer = parent.gameObject.layer;
-            RectTransform rect = (RectTransform)go.transform;
+            RectTransform rect = go.transform.Cast<RectTransform>();
             rect.SetParent(parent, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            if (parent is RectTransform parentRect)
+            rect.anchorMin = UMath.Vector2Zero;
+            rect.anchorMax = UMath.Vector2One;
+            rect.offsetMin = UMath.Vector2Zero;
+            rect.offsetMax = UMath.Vector2Zero;
+            if (parent?.TryCast<RectTransform>() is RectTransform parentRect)
             {
                 rect.pivot = parentRect.pivot;
             }
@@ -274,12 +275,12 @@ namespace PlateDurabilityUI
 
         private void Build()
         {
-            GameObject body = new GameObject("Body", typeof(RectTransform));
+            GameObject body = UiObjects.NewRect("Body");
             body.layer = gameObject.layer;
-            _body = (RectTransform)body.transform;
+            _body = body.transform.Cast<RectTransform>();
             _body.SetParent(transform, false);
-            _body.anchorMin = _body.anchorMax = new Vector2(0.5f, 0.5f);
-            _body.pivot = Vector2.zero;
+            _body.anchorMin = _body.anchorMax = new Vector2 { x = 0.5f, y = 0.5f };
+            _body.pivot = UMath.Vector2Zero;
 
             RectTransform panelRect = NewRect("Panel", _body);
             Stretch(panelRect, 0f);
@@ -298,6 +299,8 @@ namespace PlateDurabilityUI
         /// </summary>
         private sealed class Hover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         {
+            public Hover(System.IntPtr pointer) : base(pointer) { }
+
             internal PlateGauge Owner;
 
             public void OnPointerEnter(PointerEventData eventData)
@@ -333,12 +336,12 @@ namespace PlateDurabilityUI
             bar.Wear.type = Image.Type.Filled;
             bar.Wear.fillMethod = horizontal ? Image.FillMethod.Horizontal : Image.FillMethod.Vertical;
             bar.Wear.fillOrigin = horizontal ? (int)Image.OriginHorizontal.Right : (int)Image.OriginVertical.Top;
-            bar.Wear.color = Sprites.Wear;
+            bar.Wear.color = UMath.ToColor(Sprites.Wear);
 
             RectTransform patternRect = NewRect("Pattern", bar.Root);
-            patternRect.anchorMin = Vector2.zero;
-            patternRect.anchorMax = Vector2.one;
-            patternRect.offsetMin = patternRect.offsetMax = Vector2.zero;
+            patternRect.anchorMin = UMath.Vector2Zero;
+            patternRect.anchorMax = UMath.Vector2One;
+            patternRect.offsetMin = patternRect.offsetMax = UMath.Vector2Zero;
             bar.Pattern = patternRect.gameObject.AddComponent<Image>();
             bar.Pattern.raycastTarget = false;
             bar.Pattern.enabled = false;
@@ -371,19 +374,19 @@ namespace PlateDurabilityUI
             letter.richText = false;
             letter.alignment = TextAlignmentOptions.Center;
             letter.overflowMode = TextOverflowModes.Overflow;
-            letter.color = Sprites.Letter;
+            letter.color = UMath.ToColor(Sprites.Letter);
             letter.raycastTarget = false;
             return letter;
         }
 
         private RectTransform NewRect(string name, Transform parent)
         {
-            GameObject go = new GameObject(name, typeof(RectTransform));
+            GameObject go = UiObjects.NewRect(name);
             go.layer = gameObject.layer;
-            RectTransform rect = (RectTransform)go.transform;
+            RectTransform rect = go.transform.Cast<RectTransform>();
             rect.SetParent(parent, false);
-            rect.anchorMin = rect.anchorMax = Vector2.zero;
-            rect.pivot = Vector2.zero;
+            rect.anchorMin = rect.anchorMax = UMath.Vector2Zero;
+            rect.pivot = UMath.Vector2Zero;
             return rect;
         }
 
@@ -400,10 +403,10 @@ namespace PlateDurabilityUI
         /// <summary>Fills the parent, <paramref name="inset"/> in from each edge (out, if negative).</summary>
         private static void Stretch(RectTransform rect, float inset)
         {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = new Vector2(inset, inset);
-            rect.offsetMax = new Vector2(-inset, -inset);
+            rect.anchorMin = UMath.Vector2Zero;
+            rect.anchorMax = UMath.Vector2One;
+            rect.offsetMin = new Vector2 { x = inset, y = inset };
+            rect.offsetMax = new Vector2 { x = -inset, y = -inset };
         }
 
         // ---- drawing ---------------------------------------------------------------------
@@ -463,12 +466,12 @@ namespace PlateDurabilityUI
                 _bars.Add(NewBar(horizontal: false));
             }
 
-            float width = look.Pad * 2f + count * look.BarWidth + Mathf.Max(count - 1, 0) * look.BarGap;
+            float width = look.Pad * 2f + count * look.BarWidth + UMath.Max(count - 1, 0) * look.BarGap;
             float softY = look.Pad;
             float letterY = softY + (soft ? look.SoftHeight + look.SoftGap : 0f);
             float barY = letterY + (letters ? LetterHeight + LetterGap : 0f);
             float height = barY + look.BarHeight + look.Pad;
-            _size = new Vector2(width, height);
+            _size = new Vector2 { x = width, y = height };
             _body.sizeDelta = _size;
 
             for (int i = 0; i < _bars.Count; i++)
@@ -546,7 +549,7 @@ namespace PlateDurabilityUI
             {
                 bar.Shown = bar.Target;
             }
-            else if (!Mathf.Approximately(bar.Shown, bar.Target))
+            else if (!UMath.Approximately(bar.Shown, bar.Target))
             {
                 _sliding = true;
             }
@@ -569,13 +572,13 @@ namespace PlateDurabilityUI
 
         private bool Step(Bar bar, float dt)
         {
-            if (!bar.Root.gameObject.activeSelf || Mathf.Approximately(bar.Shown, bar.Target))
+            if (!bar.Root.gameObject.activeSelf || UMath.Approximately(bar.Shown, bar.Target))
             {
                 return false;
             }
-            bar.Shown = Mathf.MoveTowards(bar.Shown, bar.Target, SlidePerSecond * dt);
+            bar.Shown = UMath.MoveTowards(bar.Shown, bar.Target, SlidePerSecond * dt);
             Draw(bar);
-            return !Mathf.Approximately(bar.Shown, bar.Target);
+            return !UMath.Approximately(bar.Shown, bar.Target);
         }
 
         private static void Draw(Bar bar)
@@ -591,7 +594,7 @@ namespace PlateDurabilityUI
                 // Anything left at all keeps at least a sliver, so "almost gone" never reads as "empty".
                 float inner = (bar.Horizontal ? bar.Root.sizeDelta.x : bar.Root.sizeDelta.y) - 2f * bar.Look.FillInset;
                 float sliver = inner > 0f ? 1f / inner : 0f;
-                bar.Fill.fillAmount = bar.Shown > 0f ? Mathf.Max(bar.Shown, sliver) : 0f;
+                bar.Fill.fillAmount = bar.Shown > 0f ? UMath.Max(bar.Shown, sliver) : 0f;
                 bar.Fill.color = bar.Look.Ramp(bar.Shown);
                 bar.Wear.fillAmount = bar.WearAmount;
                 return;
@@ -600,7 +603,7 @@ namespace PlateDurabilityUI
             // Cached per state, colour and size, and the sprite setter ignores the same sprite.
             Vector2 size = bar.Root.sizeDelta;
             bar.Pattern.sprite = Sprites.Pattern(bar.State == PlateState.Broken, bar.Look.Dash,
-                                                 Mathf.RoundToInt(size.x), Mathf.RoundToInt(size.y));
+                                                 UMath.RoundToInt(size.x), UMath.RoundToInt(size.y));
         }
 
         private static string LabelFor(PlateReading plate)
@@ -622,8 +625,8 @@ namespace PlateDurabilityUI
 
         private static void Set(RectTransform rect, float x, float y, float width, float height)
         {
-            rect.anchoredPosition = new Vector2(x, y);
-            rect.sizeDelta = new Vector2(width, height);
+            rect.anchoredPosition = new Vector2 { x = x, y = y };
+            rect.sizeDelta = new Vector2 { x = width, y = height };
         }
 
         // ---- placing ---------------------------------------------------------------------
@@ -631,7 +634,7 @@ namespace PlateDurabilityUI
         /// <summary>In the corner the settings name, clear of whatever the game or another mod draws there.</summary>
         private void Place()
         {
-            if (!(_view.transform is RectTransform viewRect))
+            if (!(_view.transform.TryCast<RectTransform>() is RectTransform viewRect))
             {
                 return;
             }
@@ -655,8 +658,8 @@ namespace PlateDurabilityUI
                 PlaceBottomLeft(viewRect, item, ref scale, out x, out y);
             }
 
-            _body.localScale = new Vector3(scale, scale, 1f);
-            _body.localPosition = new Vector3(x, y, 0f);
+            _body.localScale = new Vector3 { x = scale, y = scale, z = 1f };
+            _body.localPosition = new Vector3 { x = x, y = y, z = 0f };
         }
 
         /// <summary>
@@ -666,14 +669,14 @@ namespace PlateDurabilityUI
         /// </summary>
         private void PlaceBottomLeft(RectTransform viewRect, Rect item, ref float scale, out float x, out float y)
         {
-            x = item.xMin + Margin;
-            y = item.yMin + Margin;
+            x = UMath.XMin(item) + Margin;
+            y = UMath.YMin(item) + Margin;
             float bandTop = y + _size.y * scale;
 
             if (_bottom != null)
             {
                 ImageScratch.Clear();
-                _bottom.GetComponentsInChildren(false, ImageScratch);
+                ImageScratch.AddRange(_bottom.GetComponentsInChildren<Image>(false));
                 foreach (Image image in ImageScratch)
                 {
                     x = Clear(image, item, bandTop, x);
@@ -689,18 +692,18 @@ namespace PlateDurabilityUI
                 }
             }
 
-            float limit = item.xMax - Margin;
+            float limit = UMath.XMax(item) - Margin;
             TextMeshProUGUI value = _bottom != null ? _bottom.ItemValue : null;
             if (value != null && value.isActiveAndEnabled && !string.IsNullOrEmpty(value.text))
             {
                 Bounds bounds = value.textBounds;
-                if (bounds.size.x > 0f)
+                if (UMath.Size(bounds).x > 0f)
                 {
                     Vector3 left = transform.InverseTransformPoint(
-                        value.rectTransform.TransformPoint(new Vector3(bounds.min.x, bounds.min.y, 0f)));
+                        value.rectTransform.TransformPoint(new Vector3 { x = UMath.Min(bounds).x, y = UMath.Min(bounds).y, z = 0f }));
                     if (left.y < bandTop)
                     {
-                        limit = Mathf.Min(limit, left.x - ValueGap);
+                        limit = UMath.Min(limit, left.x - ValueGap);
                     }
                 }
             }
@@ -708,7 +711,7 @@ namespace PlateDurabilityUI
             float fit = (limit - x) / (_size.x * scale);
             if (fit < 1f)
             {
-                scale *= Mathf.Max(fit, MinFit);
+                scale *= UMath.Max(fit, MinFit);
             }
         }
 
@@ -723,12 +726,12 @@ namespace PlateDurabilityUI
         private void PlaceTop(RectTransform viewRect, Rect item, bool right, ref float scale, out float x, out float y)
         {
             float width = _size.x * scale;
-            float left = right ? item.xMax - Margin - width : item.xMin + Margin;
-            float top = item.yMax - Margin;
-            float floor = item.yMin + Margin;
+            float left = right ? UMath.XMax(item) - Margin - width : UMath.XMin(item) + Margin;
+            float top = UMath.YMax(item) - Margin;
+            float floor = UMath.YMin(item) + Margin;
 
             GraphicScratch.Clear();
-            transform.parent.GetComponentsInChildren(false, GraphicScratch);
+            GraphicScratch.AddRange(transform.parent.GetComponentsInChildren<Graphic>(false));
             foreach (Graphic graphic in GraphicScratch)
             {
                 if (!InColumns(graphic, item, left, left + width, out Rect r))
@@ -737,15 +740,15 @@ namespace PlateDurabilityUI
                 }
                 if (_bottom != null && graphic.transform.IsChildOf(_bottom.transform))
                 {
-                    floor = Mathf.Max(floor, r.yMax + IconGap);
+                    floor = UMath.Max(floor, UMath.YMax(r) + IconGap);
                 }
-                else if (r.center.y > item.center.y)
+                else if (UMath.Center(r).y > UMath.Center(item).y)
                 {
-                    top = Mathf.Min(top, r.yMin - IconGap);
+                    top = UMath.Min(top, UMath.YMin(r) - IconGap);
                 }
             }
-            top = Under(Field(CaptionRef, _view), item, left, left + width, top);
-            top = Under(Field(TagNameRef, _view), item, left, left + width, top);
+            top = Under(_view?.Caption, item, left, left + width, top);
+            top = Under(_view?.TagName, item, left, left + width, top);
 
             for (int i = 0; i < viewRect.childCount; i++)
             {
@@ -753,17 +756,17 @@ namespace PlateDurabilityUI
                 if (child.name == ArmorClassBadgeName && child.gameObject.activeSelf
                     && InColumns(child.GetComponent<Image>(), item, left, left + width, out Rect r))
                 {
-                    floor = Mathf.Max(floor, r.yMax + IconGap);
+                    floor = UMath.Max(floor, UMath.YMax(r) + IconGap);
                 }
             }
 
             float fit = (top - floor) / (_size.y * scale);
             if (fit < 1f)
             {
-                scale *= Mathf.Max(fit, MinFit);
+                scale *= UMath.Max(fit, MinFit);
             }
             width = _size.x * scale;
-            x = right ? item.xMax - Margin - width : item.xMin + Margin;
+            x = right ? UMath.XMax(item) - Margin - width : UMath.XMin(item) + Margin;
             y = top - _size.y * scale;
         }
 
@@ -773,8 +776,8 @@ namespace PlateDurabilityUI
         /// </summary>
         private float Under(Graphic graphic, Rect item, float xMin, float xMax, float top)
         {
-            return InColumns(graphic, item, xMin, xMax, out Rect r) && r.center.y > item.center.y
-                ? Mathf.Min(top, r.yMin - IconGap)
+            return InColumns(graphic, item, xMin, xMax, out Rect r) && UMath.Center(r).y > UMath.Center(item).y
+                ? UMath.Min(top, UMath.YMin(r) - IconGap)
                 : top;
         }
 
@@ -791,21 +794,21 @@ namespace PlateDurabilityUI
                 return false;
             }
 
-            if (graphic is TMP_Text text)
+            if (graphic.TryCast<TMP_Text>() is TMP_Text text)
             {
                 Bounds bounds = text.textBounds;
-                if (string.IsNullOrEmpty(text.text) || bounds.size.x <= 0f)
+                if (string.IsNullOrEmpty(text.text) || UMath.Size(bounds).x <= 0f)
                 {
                     return false;
                 }
-                Vector3 a = transform.InverseTransformPoint(text.rectTransform.TransformPoint(bounds.min));
-                Vector3 c = transform.InverseTransformPoint(text.rectTransform.TransformPoint(bounds.max));
-                r = Rect.MinMaxRect(Mathf.Min(a.x, c.x), Mathf.Min(a.y, c.y), Mathf.Max(a.x, c.x), Mathf.Max(a.y, c.y));
+                Vector3 a = transform.InverseTransformPoint(text.rectTransform.TransformPoint(UMath.Min(bounds)));
+                Vector3 c = transform.InverseTransformPoint(text.rectTransform.TransformPoint(UMath.Max(bounds)));
+                r = UMath.MinMaxRect(UMath.Min(a.x, c.x), UMath.Min(a.y, c.y), UMath.Max(a.x, c.x), UMath.Max(a.y, c.y));
             }
-            else if (graphic is Image image && image.sprite != null)
+            else if (graphic.TryCast<Image>() is Image image && image.sprite != null)
             {
                 r = RectIn(image.rectTransform);
-                if (r.width > item.width * 0.5f || r.height > item.height * 0.5f)
+                if (UMath.Width(r) > UMath.Width(item) * 0.5f || UMath.Height(r) > UMath.Height(item) * 0.5f)
                 {
                     return false; // a backdrop: the item's own picture, a colour panel, a border
                 }
@@ -815,26 +818,7 @@ namespace PlateDurabilityUI
                 return false; // hover targets and other graphics that draw nothing
             }
 
-            return r.width > 0f && r.xMax > xMin && r.xMin < xMax;
-        }
-
-        private static T Field<T>(AccessTools.FieldRef<GridItemView, T> field, GridItemView view) where T : class
-        {
-            return field != null && view != null ? field(view) : null;
-        }
-
-        private static AccessTools.FieldRef<GridItemView, TextMeshProUGUI> TextField(string name)
-        {
-            // Serialized fields keep their names in the unpatched assembly too, but may be private there.
-            try
-            {
-                return AccessTools.FieldRefAccess<GridItemView, TextMeshProUGUI>(name);
-            }
-            catch (Exception e)
-            {
-                PlateDurabilityPlugin.Debug("GridItemView." + name + " not found, the top corners will not avoid it: " + e.Message);
-                return null;
-            }
+            return UMath.Width(r) > 0f && UMath.XMax(r) > xMin && UMath.XMin(r) < xMax;
         }
 
         /// <summary>
@@ -851,13 +835,13 @@ namespace PlateDurabilityUI
             // A layout rebuild does nothing on a rect with no layout group of its own (the info
             // panel), so each group under it is rebuilt by itself.
             Transform panel = transform.parent;
-            if (_bottom != null && _bottom.transform is RectTransform bottomRect && bottomRect.parent != panel)
+            if (_bottom != null && _bottom.transform.TryCast<RectTransform>() is RectTransform bottomRect && bottomRect.parent != panel)
             {
                 LayoutRebuilder.ForceRebuildLayoutImmediate(bottomRect);
             }
             for (int i = 0; i < panel.childCount; i++)
             {
-                if (panel.GetChild(i) is RectTransform child && child.gameObject.activeInHierarchy
+                if (panel.GetChild(i).TryCast<RectTransform>() is RectTransform child && child.gameObject.activeInHierarchy
                     && child.GetComponent<LayoutGroup>() != null)
                 {
                     LayoutRebuilder.ForceRebuildLayoutImmediate(child);
@@ -874,9 +858,9 @@ namespace PlateDurabilityUI
                 return;
             }
             TextScratch.Clear();
-            panel.GetComponentsInChildren(false, TextScratch);
-            TextScratch.Add(Field(CaptionRef, _view));
-            TextScratch.Add(Field(TagNameRef, _view));
+            TextScratch.AddRange(panel.GetComponentsInChildren<TMP_Text>(false));
+            TextScratch.Add(_view?.Caption);
+            TextScratch.Add(_view?.TagName);
             foreach (TMP_Text text in TextScratch)
             {
                 if (text != null && text.isActiveAndEnabled && !text.transform.IsChildOf(transform))
@@ -894,12 +878,12 @@ namespace PlateDurabilityUI
                 return x;
             }
             Rect r = RectIn(image.rectTransform);
-            bool backdrop = r.width > item.width * 0.5f || r.height > item.height * 0.5f;
-            bool inBand = r.yMin < bandTop && r.yMax > item.yMin;
-            bool leftHalf = r.center.x < item.center.x;
-            if (r.width > 0f && !backdrop && inBand && leftHalf)
+            bool backdrop = UMath.Width(r) > UMath.Width(item) * 0.5f || UMath.Height(r) > UMath.Height(item) * 0.5f;
+            bool inBand = UMath.YMin(r) < bandTop && UMath.YMax(r) > UMath.YMin(item);
+            bool leftHalf = UMath.Center(r).x < UMath.Center(item).x;
+            if (UMath.Width(r) > 0f && !backdrop && inBand && leftHalf)
             {
-                return Mathf.Max(x, r.xMax + IconGap);
+                return UMath.Max(x, UMath.XMax(r) + IconGap);
             }
             return x;
         }
@@ -909,7 +893,22 @@ namespace PlateDurabilityUI
             rect.GetWorldCorners(Corners);
             Vector3 a = transform.InverseTransformPoint(Corners[0]);
             Vector3 c = transform.InverseTransformPoint(Corners[2]);
-            return Rect.MinMaxRect(Mathf.Min(a.x, c.x), Mathf.Min(a.y, c.y), Mathf.Max(a.x, c.x), Mathf.Max(a.y, c.y));
+            return UMath.MinMaxRect(UMath.Min(a.x, c.x), UMath.Min(a.y, c.y), UMath.Max(a.x, c.x), UMath.Max(a.y, c.y));
+        }
+    }
+}
+
+namespace PlateDurabilityUI
+{
+    /// <summary>IL2CPP stand-ins for managed-only Unity conveniences.</summary>
+    internal static class UiObjects
+    {
+        /// <summary>new GameObject(name, typeof(RectTransform)), which IL2CPP cannot take a System.Type for.</summary>
+        public static UnityEngine.GameObject NewRect(string name)
+        {
+            var go = new UnityEngine.GameObject(name);
+            go.AddComponent<UnityEngine.RectTransform>();
+            return go;
         }
     }
 }

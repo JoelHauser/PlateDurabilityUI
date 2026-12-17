@@ -1,6 +1,8 @@
-﻿using System;
+using System;
 using System.IO;
 using BepInEx;
+using SPTushonka.Reflection.Il2Cpp;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -61,8 +63,11 @@ namespace PlateDurabilityUI
     /// for which slots count as plates, and <see cref="PlateGauge"/> for the drawing.
     /// </summary>
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
-    public class PlateDurabilityPlugin : BaseUnityPlugin
+    public class PlateDurabilityPlugin : BasePlugin
     {
+        /// <summary>Set when the plugin could not start: its runner then does nothing.</summary>
+        internal static bool Disabled;
+
         public const string PluginGuid = "com.mybutthasarash.platedurability";
         public const string PluginName = "Plate Durability";
 
@@ -70,9 +75,9 @@ namespace PlateDurabilityUI
         private const string OldPluginGuid = "com.mybutthasarash.platedurabilityui";
 
         /// <summary>Must match the csproj's Version. Two places, and they have to agree.</summary>
-        public const string PluginVersion = "1.0.0";
+        public const string PluginVersion = "2.0.0";
 
-        internal static ManualLogSource Log;
+        internal static ManualLogSource Logger;
 
         internal static ConfigEntry<bool> Enabled;
         internal static ConfigEntry<bool> OnBodyArmor;
@@ -118,9 +123,13 @@ namespace PlateDurabilityUI
             }
         }
 
-        private void Awake()
+        public override void Load()
         {
-            Log = Logger;
+            Logger = Log;
+
+            // IL2CPP: BasePlugin is not a MonoBehaviour, so Unity callbacks run on an injected component.
+            Il2CppInjection.RegisterAll(typeof(PlateDurabilityPlugin).Assembly, Log);
+            AddComponent<PlateDurabilityPluginRunner>();
             CarryOverOldConfig();
 
             Enabled = Config.Bind(
@@ -283,7 +292,7 @@ namespace PlateDurabilityUI
             {
                 harmony.UnpatchSelf();
                 // No Update either, so the raid break messages stay off too.
-                enabled = false;
+                Disabled = true;
                 Logger.LogError(PluginName + " " + PluginVersion
                                 + " could not apply its patches, so the game is unmodified: " + e);
                 return;
@@ -293,7 +302,7 @@ namespace PlateDurabilityUI
             Logger.LogInfo(PluginName + " " + PluginVersion + " loaded.");
         }
 
-        private void Update()
+        internal static void PluginUpdate()
         {
             PlateAlerts.Tick();
         }
@@ -302,8 +311,20 @@ namespace PlateDurabilityUI
         {
             if (DebugLogging != null && DebugLogging.Value)
             {
-                Log.LogInfo(message);
+                Logger.LogInfo(message);
             }
+        }
+    }
+
+    /// <summary>Runs the plugin's Unity callbacks (BasePlugin itself is not a MonoBehaviour on IL2CPP).</summary>
+    public class PlateDurabilityPluginRunner : UnityEngine.MonoBehaviour
+    {
+        public PlateDurabilityPluginRunner(System.IntPtr pointer) : base(pointer) { }
+
+        private void Update()
+        {
+            if (PlateDurabilityPlugin.Disabled) return;
+            PlateDurabilityPlugin.PluginUpdate();
         }
     }
 }

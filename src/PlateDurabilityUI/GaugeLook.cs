@@ -21,10 +21,10 @@ namespace PlateDurabilityUI
         internal bool Letters = true;
 
         internal Sprite Panel;
-        internal Color PanelColor = Color.white;
+        internal Color PanelColor = UMath.ColorWhite;
 
         internal Sprite Track;
-        internal Color TrackColor = Color.white;
+        internal Color TrackColor = UMath.ColorWhite;
 
         /// <summary>How far the track reaches outside the bar. Styles with no backing use it as an outline.</summary>
         internal float TrackOutset;
@@ -39,8 +39,8 @@ namespace PlateDurabilityUI
         internal bool LetterBold;
 
         /// <summary>Clear: no shadow under the letters.</summary>
-        internal Color LetterShadow = Color.clear;
-        internal Vector2 ShadowOffset = new Vector2(0f, -1f);
+        internal Color LetterShadow = UMath.ColorClear;
+        internal Vector2 ShadowOffset = new Vector2 { x = 0f, y = -1f };
 
         private Color32 _red;
         private Color32 _amber;
@@ -50,7 +50,7 @@ namespace PlateDurabilityUI
 
         internal Color Ramp(float fraction)
         {
-            return Sprites.Blend(fraction, _red, _amber, _green);
+            return Sprites.Blend(fraction, UMath.ToColor(_red), UMath.ToColor(_amber), UMath.ToColor(_green));
         }
 
         internal static GaugeLook For(GaugeStyle style)
@@ -66,10 +66,10 @@ namespace PlateDurabilityUI
         private static GaugeLook Make(GaugeStyle style)
         {
             // Softer than Classic's: on the game's grey cells, full health should be the quiet state.
-            Color32 red = new Color32(196, 86, 66, 255);
-            Color32 amber = new Color32(206, 168, 78, 255);
-            Color32 green = new Color32(130, 160, 92, 255);
-            Color32 pale = new Color32(226, 222, 206, 230);
+            Color32 red = new Color32 { r = 196, g = 86, b = 66, a = 255 };
+            Color32 amber = new Color32 { r = 206, g = 168, b = 78, a = 255 };
+            Color32 green = new Color32 { r = 130, g = 160, b = 92, a = 255 };
+            Color32 pale = new Color32 { r = 226, g = 222, b = 206, a = 230 };
 
             switch (style)
             {
@@ -79,7 +79,7 @@ namespace PlateDurabilityUI
                         Panel = Sprites.Panel,
                         Track = Sprites.Track,
                         Dash = Sprites.EmptyEdge,
-                        LetterColor = Sprites.Letter,
+                        LetterColor = UMath.ToColor(Sprites.Letter),
                         _red = Sprites.Red,
                         _amber = Sprites.Amber,
                         _green = Sprites.Green
@@ -90,14 +90,14 @@ namespace PlateDurabilityUI
                     {
                         Pad = 2f,
                         Panel = Sprites.White,
-                        PanelColor = Color.clear,
-                        Track = Sprites.Framed(new Color32(14, 15, 15, 140), new Color32(0, 0, 0, 140)),
+                        PanelColor = UMath.ColorClear,
+                        Track = Sprites.Framed(new Color32 { r = 14, g = 15, b = 15, a = 140 }, new Color32 { r = 0, g = 0, b = 0, a = 140 }),
                         TrackOutset = 1f,
                         Dash = pale,
-                        LetterColor = new Color32(226, 222, 207, 255),
+                        LetterColor = UMath.ToColor(new Color32 { r = 226, g = 222, b = 207, a = 255 }),
                         LetterBold = true,
-                        LetterShadow = new Color(0f, 0f, 0f, 0.75f),
-                        ShadowOffset = new Vector2(1f, -1f),
+                        LetterShadow = new Color { r = 0f, g = 0f, b = 0f, a = 0.75f },
+                        ShadowOffset = new Vector2 { x = 1f, y = -1f },
                         _red = red,
                         _amber = amber,
                         _green = green
@@ -113,8 +113,8 @@ namespace PlateDurabilityUI
                         SoftHeight = 2f,
                         Letters = false,
                         Panel = Sprites.White,
-                        PanelColor = Color.clear,
-                        Track = Sprites.Framed(new Color32(12, 13, 13, 153), new Color32(0, 0, 0, 128)),
+                        PanelColor = UMath.ColorClear,
+                        Track = Sprites.Framed(new Color32 { r = 12, g = 13, b = 13, a = 153 }, new Color32 { r = 0, g = 0, b = 0, a = 128 }),
                         TrackOutset = 1f,
                         FillInset = 0f,
                         Dash = pale,
@@ -126,13 +126,13 @@ namespace PlateDurabilityUI
                 default:
                     return new GaugeLook
                     {
-                        Panel = Sprites.Rounded(new Color32(10, 12, 12, 107)),
+                        Panel = Sprites.Rounded(new Color32 { r = 10, g = 12, b = 12, a = 107 }),
                         Track = Sprites.White,
-                        TrackColor = new Color32(0, 0, 0, 97),
+                        TrackColor = UMath.ToColor(new Color32 { r = 0, g = 0, b = 0, a = 97 }),
                         FillInset = 0f,
-                        Dash = new Color32(220, 216, 200, 204),
-                        LetterColor = new Color32(220, 216, 200, 255),
-                        LetterShadow = new Color(0f, 0f, 0f, 0.7f),
+                        Dash = new Color32 { r = 220, g = 216, b = 200, a = 204 },
+                        LetterColor = UMath.ToColor(new Color32 { r = 220, g = 216, b = 200, a = 255 }),
+                        LetterShadow = new Color { r = 0f, g = 0f, b = 0f, a = 0.7f },
                         _red = red,
                         _amber = amber,
                         _green = green

@@ -99,7 +99,7 @@ namespace PlateDurabilityUI
         internal static bool TryRead(Item item, ArmorReading reading, bool log, bool anyArmor = false)
         {
             reading.Clear();
-            if (!(item is CompoundItem compound) || compound.Slots == null || compound.Slots.Length == 0)
+            if (!(item?.TryCast<CompoundItem>() is CompoundItem compound) || compound.Slots == null || compound.Slots.Length == 0)
             {
                 return false;
             }
@@ -207,12 +207,12 @@ namespace PlateDurabilityUI
             }
 
             float current = repairable.MaxDurability;
-            float full = originalScale ? Mathf.Max(repairable.TemplateDurability, current) : current;
+            float full = originalScale ? UMath.Max(repairable.TemplateDurability, current) : current;
             PlateReading plate = new PlateReading
             {
                 State = armor.IsDestroyed ? PlateState.Broken : PlateState.Fitted,
-                Fraction = full > 0f ? Mathf.Clamp01(repairable.Durability / full) : 0f,
-                Wear = originalScale && full > 0f ? Mathf.Clamp01((full - current) / full) : 0f
+                Fraction = full > 0f ? UMath.Clamp01(repairable.Durability / full) : 0f,
+                Wear = originalScale && full > 0f ? UMath.Clamp01((full - current) / full) : 0f
             };
             return plate;
         }
@@ -353,8 +353,8 @@ namespace PlateDurabilityUI
             {
                 // Thousandths: finer than any bar can show, coarse enough to ignore float noise.
                 return ((int)plate.Zone * 7 + (int)plate.State) * 1000003
-                       + Mathf.RoundToInt(plate.Fraction * 1000f) * 1009
-                       + Mathf.RoundToInt(plate.Wear * 1000f);
+                       + UMath.RoundToInt(plate.Fraction * 1000f) * 1009
+                       + UMath.RoundToInt(plate.Wear * 1000f);
             }
         }
 
@@ -365,16 +365,16 @@ namespace PlateDurabilityUI
             foreach (PlateReading plate in reading.Plates)
             {
                 sb.Append(' ').Append(plate.SlotId).Append('=').Append(plate.Zone).Append('/')
-                  .Append(plate.State).Append(' ').Append(Mathf.RoundToInt(plate.Fraction * 100f)).Append('%');
+                  .Append(plate.State).Append(' ').Append(UMath.RoundToInt(plate.Fraction * 100f)).Append('%');
                 if (plate.Wear > 0f)
                 {
-                    sb.Append(" wear ").Append(Mathf.RoundToInt(plate.Wear * 100f)).Append('%');
+                    sb.Append(" wear ").Append(UMath.RoundToInt(plate.Wear * 100f)).Append('%');
                 }
             }
             if (reading.HasSoft)
             {
                 sb.Append(" | weakest soft ").Append(reading.Soft.SlotId).Append(' ')
-                  .Append(reading.Soft.State).Append(' ').Append(Mathf.RoundToInt(reading.Soft.Fraction * 100f)).Append('%');
+                  .Append(reading.Soft.State).Append(' ').Append(UMath.RoundToInt(reading.Soft.Fraction * 100f)).Append('%');
             }
             return sb.ToString();
         }
